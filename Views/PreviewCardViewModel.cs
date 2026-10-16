@@ -4,7 +4,7 @@ using ShiroBot.JmParser.Service;
 
 namespace ShiroBot.JmParser.Views;
 
-public sealed class PreviewCardViewModel
+public sealed class PreviewCardViewModel : IDisposable
 {
     public PreviewCardViewModel()
     {
@@ -42,10 +42,13 @@ public sealed class PreviewCardViewModel
 
     public double CoverBlurRadius { get; }
 
+    public void Dispose() => Cover?.Dispose();
+
     private static string FormatCount(string? value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
 
     private static Bitmap? LoadDesignCover([CallerFilePath] string sourceFile = "")
     {
+        if (!Avalonia.Controls.Design.IsDesignMode) return null;
         var path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourceFile)!, "..", "Assets", "shiroka.png"));
         return File.Exists(path) ? new Bitmap(path) : null;
     }

@@ -15,7 +15,7 @@ namespace ShiroBot.JmParser;
 
 [BotPlugin(id:"JmParser",
     Description = "JM 解析插件",
-    Version = "1.3.3",
+    Version = "1.3.4",
     Author = "greepar",
     Category = PluginCategory.Media,
     GithubRepo = "greepar/ShiroBot.Plugin.JmParser",
@@ -135,7 +135,19 @@ public sealed class JmParserPlugin : PluginBase<PluginConfig>
                 var preview = await RenderPreviewAsync(result).ConfigureAwait(false);
                 if (preview is not null)
                 {
-                    await Context.Message.ReplyAsync(message, preview).ConfigureAwait(false);
+                    try
+                    {
+                        await Context.Message.ReplyAsync(message, preview).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        if (Uri.TryCreate(preview.Uri, UriKind.Absolute, out var uri) && uri.IsFile)
+                        {
+                            try { File.Delete(uri.LocalPath); }
+                            catch (IOException error) { BotLog.Warning($"[JmParser] 清理临时封面失败: {error.Message}"); }
+                            catch (UnauthorizedAccessException error) { BotLog.Warning($"[JmParser] 清理临时封面失败: {error.Message}"); }
+                        }
+                    }
                 }
             }
 
@@ -202,11 +214,12 @@ public sealed class JmParserPlugin : PluginBase<PluginConfig>
             return null;
         }
 
-        var png = await Context.RenderControlPngAsync<PreviewCard>(
-            new PreviewCardViewModel(result, _coverBlurRadius),
+        using var viewModel = new PreviewCardViewModel(result, _coverBlurRadius);
+        var uri = await Context.RenderControlPngToFileUriAsync<PreviewCard>(
+            viewModel,
             new ControlRenderOptions(RenderTheme.Auto)).ConfigureAwait(false);
 
-        return new ImageSegment("base64://" + Convert.ToBase64String(png));
+        return new ImageSegment(uri);
     }
 
     private static string BuildStartingMessage(string albumId) => $"开始解析 JM{albumId}，下载和生成 PDF 可能需要一段时间。";
