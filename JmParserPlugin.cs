@@ -15,7 +15,7 @@ namespace ShiroBot.JmParser;
 
 [BotPlugin(id:"JmParser",
     Description = "JM 解析插件",
-    Version = "1.3.4",
+    Version = "1.3.5",
     Author = "greepar",
     Category = PluginCategory.Media,
     GithubRepo = "greepar/ShiroBot.Plugin.JmParser",
@@ -23,6 +23,7 @@ namespace ShiroBot.JmParser;
 public sealed class JmParserPlugin : PluginBase<PluginConfig>
 {
     private const string Command = "#jm";
+    private readonly ReplyDownloadSubscriptions _pdfDownloads = new();
     private JmComicDownloader? _downloader;
     private JmPdfBuilder? _pdfBuilder;
     private Timer? _cleanupTimer;
@@ -66,6 +67,7 @@ public sealed class JmParserPlugin : PluginBase<PluginConfig>
     protected override Task OnUnloadAsync()
     {
         _cleanupTimer?.Dispose();
+        _pdfDownloads.Dispose();
         _pdfBuilder = null;
         _downloader?.Dispose();
         _previewFiles?.Dispose();
@@ -161,12 +163,43 @@ public sealed class JmParserPlugin : PluginBase<PluginConfig>
                 fileSent = true;
             }
 
-            await Context.Message.ReplyAsync(message, BuildSuccessMessage(albumId, fileSent, result)).ConfigureAwait(false);
+            var completion = await Context.Message.ReplyAsync(message, BuildSuccessMessage(albumId, fileSent, result)).ConfigureAwait(false);
+            if (_outputMode is OutputMode.Url or OutputMode.Both && completion.IsSuccess)
+            {
+                var lifetime = _retention > TimeSpan.Zero ? _retention : TimeSpan.FromMinutes(60);
+                _pdfDownloads.Register(Context.Message, message, completion.MessageId, lifetime,
+                    reply => UploadPdfReplyAsync(reply, result));
+            }
         }
         catch (Exception ex)
         {
             BotLog.Error($"[JmParser] JM{albumId} 处理失败: {ex}");
             await Context.Message.ReplyAsync(message, $"JM{albumId} 处理失败: {CommandParser.TrimError(ex.Message)}").ConfigureAwait(false);
+        }
+    }
+
+    private async Task UploadPdfReplyAsync(MessageEvent reply, PdfBuildResult result)
+    {
+        if (!Context.IsAdmin(reply.Sender.Id))
+        {
+            await Context.Message.ReplyAsync(reply, "仅机器人管理员可以通过 dl 上传 JM PDF。").ConfigureAwait(false);
+            return;
+        }
+        if (!File.Exists(result.PdfPath))
+        {
+            await Context.Message.ReplyAsync(reply, "PDF 缓存已过期，请重新发送 #jm 命令。").ConfigureAwait(false);
+            return;
+        }
+        try
+        {
+            var sent = await Context.Message.ReplyAsync(reply,
+                new FileSegment(new Uri(result.PdfPath).AbsoluteUri) { FileName = result.FileName }).ConfigureAwait(false);
+            if (!sent.IsSuccess) throw new InvalidOperationException(sent.ErrorMessage ?? "PDF 文件发送失败。");
+        }
+        catch (Exception error)
+        {
+            BotLog.Warning($"[JmParser] PDF 上传失败: {error.Message}");
+            await Context.Message.ReplyAsync(reply, "PDF 文件上传失败，请稍后重试。").ConfigureAwait(false);
         }
     }
 
@@ -202,7 +235,7 @@ public sealed class JmParserPlugin : PluginBase<PluginConfig>
             : $"JM{albumId} 已生成 PDF。";
         if (string.IsNullOrWhiteSpace(result.PreviewUrl)) return message;
         var retentionText = _retention.TotalMinutes > 0 ? $"，链接约 {_retention.TotalMinutes:0} 分钟后失效" : string.Empty;
-        message += $"\n临时预览: {result.PreviewUrl}{retentionText}";
+        message += $"\n临时预览: {result.PreviewUrl}{retentionText}\n管理员可回复此消息 dl 上传 PDF。";
 
         return message;
     }
