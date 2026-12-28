@@ -14,8 +14,9 @@ using ShiroBot.SDK.Plugin;
 namespace ShiroBot.JmParser;
 
 [BotPlugin(id:"JmParser",
+    Models = [],
     Description = "JM 解析插件",
-    Version = "1.3.5",
+    Version = "1.3.6",
     Author = "greepar",
     Category = PluginCategory.Media,
     GithubRepo = "greepar/ShiroBot.Plugin.JmParser",

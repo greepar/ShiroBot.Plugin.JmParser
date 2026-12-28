@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-    <Version>1.3.5</Version>
-        <TargetFramework>net10.0</TargetFramework>
+    <Version>1.3.6</Version>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
@@ -24,13 +24,13 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="12.1.2">
+        <PackageReference Include="Avalonia" Version="12.2.2">
             <ExcludeAssets>runtime</ExcludeAssets>
             <PrivateAssets>none</PrivateAssets>
             <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
         <PackageReference Include="PDFsharp" Version="6.2.4" />
-        <PackageReference Include="ShiroBot.SDK" Version="0.9.8" />
+        <PackageReference Include="ShiroBot.SDK" Version="1.0.7" />
 
         <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
         <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.44.1">
